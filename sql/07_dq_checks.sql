@@ -85,11 +85,60 @@ FROM stg_claims WHERE LENGTH(icd10_primary) > 3 AND icd10_primary NOT LIKE '%.%'
 UNION ALL
 SELECT 'suppressed_small_cells', 'INFO', CAST(COUNT(*) AS DOUBLE), 1,
        'LOB-month cells with PMPM suppressed (< min member-months)'
-FROM mart_pmpm_by_lob_month WHERE pmpm IS NULL
+FROM mart_pmpm_by_lob_month WHERE total_pmpm IS NULL
 UNION ALL
-SELECT 'reconciliation_variance_pct', 'ERROR',
-       ROUND(100.0 * ABS(r.amount - p.control_total) / p.control_total, 4),
-       CASE WHEN ABS(r.amount - p.control_total) / p.control_total <= p.tolerance_pct / 100.0 THEN 1 ELSE 0 END,
-       'Reconciled paid vs finance control, tolerance ' || CAST(p.tolerance_pct AS VARCHAR) || '%'
+SELECT 'capitation_amount_ne_members_x_rate', 'ERROR', CAST(COUNT(*) AS DOUBLE),
+       CASE WHEN COUNT(*) = 0 THEN 1 ELSE 0 END, 'cap_amount must equal member_count x pmpm_rate'
+FROM stg_capitation WHERE ABS(cap_amount - member_count * pmpm_rate) > 0.005
+UNION ALL
+SELECT 'capitation_rows_outside_period', 'WARN', CAST(COUNT(*) AS DOUBLE),
+       CASE WHEN COUNT(*) = 0 THEN 1 ELSE 0 END,
+       'Excluded (service_month not in Q3), amount = ' || CAST(ROUND(COALESCE(SUM(cap_amount), 0), 2) AS VARCHAR)
+FROM stg_capitation WHERE service_month NOT IN (SELECT service_month FROM ref_months)
+UNION ALL
+SELECT 'capitation_retro_adjustments', 'INFO', CAST(COUNT(*) AS DOUBLE), 1,
+       'Adjustment rows applied to their service_month, amount = ' || CAST(ROUND(COALESCE(SUM(cap_amount), 0), 2) AS VARCHAR)
+FROM fct_capitation WHERE adjustment_flag = 'Y'
+UNION ALL
+SELECT 'capitation_duplicate_base_rows', 'ERROR', CAST(COUNT(*) AS DOUBLE),
+       CASE WHEN COUNT(*) = 0 THEN 1 ELSE 0 END, 'One non-adjustment row per service_month, group, LOB'
+FROM (SELECT service_month, group_id, lob FROM stg_capitation WHERE adjustment_flag = 'N'
+      GROUP BY service_month, group_id, lob HAVING COUNT(*) > 1) t
+UNION ALL
+SELECT 'capitation_unknown_group_or_lob', 'WARN', CAST(COUNT(*) AS DOUBLE),
+       CASE WHEN COUNT(*) = 0 THEN 1 ELSE 0 END, 'Group not in roster or LOB not in eligibility'
+FROM fct_capitation
+WHERE group_id NOT IN (SELECT group_id FROM stg_providers)
+   OR lob NOT IN (SELECT lob FROM stg_eligibility)
+UNION ALL
+SELECT 'capitation_members_vs_eligibility', 'WARN', CAST(COUNT(*) AS DOUBLE),
+       CASE WHEN COUNT(*) = 0 THEN 1 ELSE 0 END,
+       'LOB-months where capitated member_count differs from eligibility member-months (cap roster may lag)'
+FROM (SELECT c.lob, c.service_month, SUM(c.member_count) AS cap_members, MAX(m.member_months) AS elig_mm
+      FROM fct_capitation c
+      LEFT JOIN mart_pmpm_by_lob_month m ON m.lob = c.lob AND m.service_month = c.service_month
+      GROUP BY c.lob, c.service_month) t
+WHERE cap_members <> COALESCE(elig_mm, 0)
+UNION ALL
+SELECT 'reconciliation_claims_variance_pct', 'ERROR',
+       ROUND(100.0 * ABS(r.amount - p.claims_control_total) / p.claims_control_total, 4),
+       CASE WHEN ABS(r.amount - p.claims_control_total) / p.claims_control_total <= p.tolerance_pct / 100.0 THEN 1 ELSE 0 END,
+       'Claims vs finance claims control, tolerance ' || CAST(p.tolerance_pct AS VARCHAR) || '%'
 FROM recon_bridge r, ref_params p
-WHERE r.service_month = 'Q3 TOTAL' AND r.step_no = 5;
+WHERE r.service_month = 'Q3 TOTAL' AND r.step_no = 5
+UNION ALL
+SELECT 'reconciliation_capitation_variance_pct', 'ERROR',
+       ROUND(100.0 * ABS(r.amount - p.capitation_control_total) / p.capitation_control_total, 4),
+       CASE WHEN ABS(r.amount - p.capitation_control_total) / p.capitation_control_total <= p.tolerance_pct / 100.0 THEN 1 ELSE 0 END,
+       'Capitation vs finance capitation control, tolerance ' || CAST(p.tolerance_pct AS VARCHAR) || '%'
+FROM recon_bridge r, ref_params p
+WHERE r.service_month = 'Q3 TOTAL' AND r.step_no = 11
+UNION ALL
+SELECT 'reconciliation_total_variance_pct', 'ERROR',
+       ROUND(100.0 * ABS(r.amount - (p.claims_control_total + p.capitation_control_total))
+             / (p.claims_control_total + p.capitation_control_total), 4),
+       CASE WHEN ABS(r.amount - (p.claims_control_total + p.capitation_control_total))
+                 / (p.claims_control_total + p.capitation_control_total) <= p.tolerance_pct / 100.0 THEN 1 ELSE 0 END,
+       'Claims + capitation vs finance reissued total, tolerance ' || CAST(p.tolerance_pct AS VARCHAR) || '%'
+FROM recon_bridge r, ref_params p
+WHERE r.service_month = 'Q3 TOTAL' AND r.step_no = 14;

@@ -19,4 +19,12 @@ crosswalk_ids_mapped_in_eligibility,INFO,1.0,1,Eligibility spans re-keyed from o
 duplicate_member_months,ERROR,0.0,1,One member counted at most once per month
 icd10_missing_dot_format,WARN,13.0,0,"ICD-10 codes stored without the dot (e.g. F329 vs F32.9), no cost impact"
 suppressed_small_cells,INFO,0.0,1,LOB-month cells with PMPM suppressed (< min member-months)
-reconciliation_variance_pct,ERROR,0.0,1,"Reconciled paid vs finance control, tolerance 0.5%"
+capitation_amount_ne_members_x_rate,ERROR,0.0,1,cap_amount must equal member_count x pmpm_rate
+capitation_rows_outside_period,WARN,1.0,0,"Excluded (service_month not in Q3), amount = 240.0"
+capitation_retro_adjustments,INFO,1.0,1,"Adjustment rows applied to their service_month, amount = -40.0"
+capitation_duplicate_base_rows,ERROR,0.0,1,"One non-adjustment row per service_month, group, LOB"
+capitation_unknown_group_or_lob,WARN,0.0,1,Group not in roster or LOB not in eligibility
+capitation_members_vs_eligibility,WARN,4.0,0,LOB-months where capitated member_count differs from eligibility member-months (cap roster may lag)
+reconciliation_claims_variance_pct,ERROR,0.0,1,"Claims vs finance claims control, tolerance 0.5%"
+reconciliation_capitation_variance_pct,ERROR,0.0,1,"Capitation vs finance capitation control, tolerance 0.5%"
+reconciliation_total_variance_pct,ERROR,0.0,1,"Claims + capitation vs finance reissued total, tolerance 0.5%"

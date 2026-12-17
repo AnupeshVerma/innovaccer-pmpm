@@ -1,13 +1,14 @@
 # Sierra Vista CHP: Q3 2026 PMPM by LOB (reconciled to finance)
 
 SQL-first pipeline (DuckDB) that turns the claims and eligibility extracts into a
-Q3 2026 paid PMPM table by line of business and reconciles it to finance's control total.
+Q3 2026 paid PMPM table by line of business (claims + capitation components) and reconciles it
+to finance's reissued control totals.
 
 ## Run
 
 ```bash
 pip install -r requirements.txt
-# put claims.csv, eligibility.csv, providers.csv, id_crosswalk.csv in data/raw/
+# put claims.csv, eligibility.csv, providers.csv, id_crosswalk.csv, capitation.csv in data/raw/
 python run.py
 ```
 
@@ -22,7 +23,8 @@ member-level data in public locations, so they are git-ignored.
 
 | File | Contents |
 |---|---|
-| `pmpm_by_lob.csv` | **Main table:** LOB, member_months, paid, PMPM, status |
+| `pmpm_by_lob.csv` | **Main table:** LOB, member_months, claims / capitation / total paid and PMPM, status |
+| `restatement_vs_claims_only.csv` | What moved vs the Stage 2 claims-only table, by LOB and month |
 | `pmpm_by_lob_month.csv` | Same by service month, with FINAL / PRELIMINARY flag |
 | `pmpm_by_lob_group.csv` | Provider-group cut (PMPM contribution, % of LOB paid) |
 | `reconciliation_bridge.csv` | Raw extract to finance control, step by step, by month |
@@ -36,13 +38,14 @@ id_crosswalk ┼─> stg_claims ─> int_claims_dedup ─> int_claims_latest ─
             │                  (exact dups out)    (latest version,    │
             │                                       voids = 0)         ├─> fct_claims ─┐
 providers ──┼─> stg_providers ─────────────────────────────────────────┘   (+LOB, group) │
+capitation ─┼─> stg_capitation ─> fct_capitation (service_month in Q3) ──────────────────────┤
 eligibility ┴─> stg_eligibility ─> fct_member_months ───────────────────────────────────┤
                                      (ref_months)                                       v
                          mart_pmpm_by_lob / _month / _group, recon_bridge, dq_results
 ```
 
 SQL files run in order: `sql/01_staging` → `02_claims_dedup` → `03_claims_final` →
-`04_member_months` → `05_marts` → `06_reconciliation` → `07_dq_checks`.
+`04_member_months` → `04a_capitation` → `05_marts` → `06_reconciliation` → `07_dq_checks`.
 
 ## Assumptions and decisions
 
@@ -60,7 +63,11 @@ SQL files run in order: `sql/01_staging` → `02_claims_dedup` → `03_claims_fi
 | No eligibility | Claim kept in cost under `NO_ELIGIBILITY`, outside the denominator | My call |
 | Completeness | FINAL when month_end + 90 days run-out + 30 days adjustment buffer ≤ snapshot. Aug and Sep are PRELIMINARY | Diego + my call |
 | Small cells | PMPM suppressed when a cell has < 11 member-months (no formal rule exists) | My call |
-| Tolerance | Reconciled total must be within 0.5% of $35,704.22, else the run fails | Diego |
+| Capitation basis | Separate PMPM component, incurred by `service_month` (coverage month), not `payment_month` | My call, matches finance |
+| Capitation denominator | Same eligibility member-months as claims, so claims PMPM + capitation PMPM = total PMPM | My call |
+| Retro cap adjustments | `adjustment_flag = Y` rows restate the month they correct (e.g. −$40 paid in Sep for Jul) | My call |
+| Out-of-period cap | Rows with service_month outside Q3 excluded (one Oct prepayment, $240) and reported | My call |
+| Tolerance | Claims ($35,704.22), capitation ($2,915.00) and combined ($38,619.22) must each be within 0.5%, else the run fails | Diego |
 
 ## Findings
 
@@ -68,8 +75,9 @@ Our raw extract sums to $75,596, 2.1× finance's $35,704. The whole gap is data 
 duplicate lines (−$2,473), superseded claim versions (−$39,138) and voids set to zero
 (+$1,719). After these rules the table matches finance to the cent.
 
-Q3 PMPM: Commercial $427.11, MA $331.47, total $383.92 (93 member-months). August and
-September are preliminary, and September is already the highest month.
+Q3 total PMPM (claims + capitation): Commercial $452.11, MA $370.51, total $415.26
+(93 member-months); capitation adds $25.00 and $39.05. Aug and Sep are preliminary, and
+September is already the highest month.
 
 **Main cost driver: PG-SUMMIT.** It accounts for 48% of paid in both LOBs ($17,192),
 contributing $204 PMPM in Commercial and $161 in MA, 2–3× PG-COAST. It has both more

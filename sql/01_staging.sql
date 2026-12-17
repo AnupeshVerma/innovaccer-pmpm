@@ -37,3 +37,18 @@ SELECT
     TRIM(eff_from)                                  AS eff_from,
     COALESCE(NULLIF(TRIM(eff_to), ''), '9999-12-31') AS eff_to
 FROM raw_providers;
+
+-- Capitation: fixed monthly payments to provider groups (not in claims).
+DROP TABLE IF EXISTS stg_capitation;
+CREATE TABLE stg_capitation AS
+SELECT
+    TRIM(cap_id)                          AS cap_id,
+    TRIM(payment_month)                   AS payment_month,
+    TRIM(service_month)                   AS service_month,
+    TRIM(provider_group)                  AS group_id,
+    TRIM(lob)                             AS lob,
+    CAST(member_count AS INTEGER)         AS member_count,
+    CAST(pmpm_rate AS DOUBLE)             AS pmpm_rate,
+    CAST(cap_amount AS DOUBLE)            AS cap_amount,
+    UPPER(TRIM(adjustment_flag))          AS adjustment_flag
+FROM raw_capitation;
