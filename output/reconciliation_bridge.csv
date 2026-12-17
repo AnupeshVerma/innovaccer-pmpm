@@ -1,0 +1,23 @@
+service_month,step_no,step,amount
+2026-07,1,Raw extract net_paid (all rows),22376.37
+2026-07,2,Less exact duplicate lines,-584.82
+2026-07,3,Less superseded earlier claim versions,-11665.58
+2026-07,4,Add back voids (voided claim counts as zero),1358.96
+2026-07,5,Reconciled paid (pipeline output),11484.93
+2026-08,1,Raw extract net_paid (all rows),21452.38
+2026-08,2,Less exact duplicate lines,-469.5
+2026-08,3,Less superseded earlier claim versions,-11289.75
+2026-08,4,Add back voids (voided claim counts as zero),360.48
+2026-08,5,Reconciled paid (pipeline output),10053.61
+2026-09,1,Raw extract net_paid (all rows),31767.11
+2026-09,2,Less exact duplicate lines,-1419.09
+2026-09,3,Less superseded earlier claim versions,-16182.34
+2026-09,4,Add back voids (voided claim counts as zero),0.0
+2026-09,5,Reconciled paid (pipeline output),14165.68
+Q3 TOTAL,1,Raw extract net_paid (all rows),75595.86
+Q3 TOTAL,2,Less exact duplicate lines,-2473.41
+Q3 TOTAL,3,Less superseded earlier claim versions,-39137.67
+Q3 TOTAL,4,Add back voids (voided claim counts as zero),1719.44
+Q3 TOTAL,5,Reconciled paid (pipeline output),35704.22
+Q3 TOTAL,6,Finance control total (Aisha),35704.22
+Q3 TOTAL,7,Variance (reconciled - control),0.0

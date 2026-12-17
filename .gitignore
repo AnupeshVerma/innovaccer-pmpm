@@ -1,0 +1,7 @@
+.venv
+.DS_STORE
+
+# Member-level extracts are not committed (PHI rule, even though synthetic)
+data/raw/*.csv
+__pycache__/
+*.duckdb

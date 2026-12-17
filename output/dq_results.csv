@@ -1,0 +1,22 @@
+check_name,severity,value,passed,note
+raw_claim_rows,INFO,149.0,1,Rows in claims extract
+exact_duplicate_lines_removed,WARN,4.0,1,"Identical resubmitted lines, counted once"
+invalid_claim_frequency,ERROR,0.0,1,"claim_frequency must be 1, 7 or 8"
+void_lines_with_non_negative_paid,WARN,0.0,1,Voids are expected to carry negative net_paid
+service_date_outside_q3,ERROR,0.0,1,Service dates must fall in the reporting period
+received_after_snapshot,ERROR,0.0,1,No claim can be received after the snapshot date
+received_before_service,ERROR,0.0,1,received_date earlier than service_date
+claims_with_multiple_versions,INFO,44.0,1,Claims with more than one received_date (replacement/void/late lines)
+final_one_version_per_claim,ERROR,0.0,1,Claims with >1 version left in final table
+final_voids_paid_nonzero,ERROR,0.0,1,Void lines must contribute zero
+voided_claims_in_final,INFO,3.0,1,Claims whose latest version is a void (paid = 0)
+lines_dropped_without_own_later_version,WARN,54.0,0,"Earlier-dated lines dropped by the whole-claim rule that have no later version of the same line_no, paid = 32758.87"
+claims_without_eligibility_on_service_date,WARN,0.0,1,Kept in cost under lob = NO_ELIGIBILITY
+claim_lob_differs_from_eligibility,WARN,0.0,1,Eligibility LOB used
+unmatched_rendering_npi,WARN,0.0,1,Kept in cost under group_id = UNASSIGNED
+old_member_ids_remaining,ERROR,0.0,1,Crosswalk must map every old ID
+crosswalk_ids_mapped_in_eligibility,INFO,1.0,1,Eligibility spans re-keyed from old to new member ID
+duplicate_member_months,ERROR,0.0,1,One member counted at most once per month
+icd10_missing_dot_format,WARN,13.0,0,"ICD-10 codes stored without the dot (e.g. F329 vs F32.9), no cost impact"
+suppressed_small_cells,INFO,0.0,1,LOB-month cells with PMPM suppressed (< min member-months)
+reconciliation_variance_pct,ERROR,0.0,1,"Reconciled paid vs finance control, tolerance 0.5%"
